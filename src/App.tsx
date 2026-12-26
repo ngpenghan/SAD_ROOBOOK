@@ -62,6 +62,25 @@ const initialBookings: Booking[] = [
   { id: 103, room: 4, person: 'Nur Aina Rahman', date: localDate(-2), start: '11:00', end: '12:00', purpose: 'Algorithms study group', size: 5, equipment: [], status: 'Rejected' },
 ]
 const panel = 'rounded-2xl border border-[#dde6ef] bg-white shadow-[0_4px_16px_#173b7009]'
+// Demo data persisted in localStorage; versioned so future shape changes invalidate old copies.
+const STORE_PREFIX = 'roobook.v1'
+function loadStored<T>(key: string, fallback: T, isValid: (value: unknown) => boolean): T {
+  try {
+    const raw = localStorage.getItem(`${STORE_PREFIX}.${key}`)
+    if (!raw) return fallback
+    const parsed: unknown = JSON.parse(raw)
+    return isValid(parsed) ? (parsed as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+function usePersistentState<T>(key: string, initial: T, isValid: (value: unknown) => boolean) {
+  const [value, setValue] = useState<T>(() => loadStored(key, initial, isValid))
+  useEffect(() => {
+    try { localStorage.setItem(`${STORE_PREFIX}.${key}`, JSON.stringify(value)) } catch { /* storage full or unavailable */ }
+  }, [key, value])
+  return [value, setValue] as const
+}
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-display font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60'
 const primary = `${button} bg-primary text-white hover:bg-navy`
 const secondary = `${button} border border-[#ccdcef] bg-white text-primary hover:bg-[#edf5ff]`
@@ -69,6 +88,7 @@ const textButton = `${button} text-primary hover:bg-[#edf5ff]`
 const control = 'block min-h-11 w-full min-w-0 rounded-lg border border-[#ccd8e5] bg-white px-3 py-2 text-sm text-ink'
 const wrap = 'mx-auto w-full max-w-[1440px] px-5 sm:px-9 lg:px-16 xl:px-20'
 const persona = 'Nur Aina Rahman'
+const isRecordArray = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'object' && item !== null)
 const dateRange = (start: string, end: string) => `${start}–${end}`
 
 function Brand({ onClick }: { onClick: () => void }) {
@@ -109,15 +129,15 @@ function Empty({ title, copy }: { title: string; copy: string }) {
 
 export default function App() {
   const [page, setPage] = useState<Page>('home')
-  const [rooms, setRooms] = useState(initialRooms)
-  const [bookings, setBookings] = useState(initialBookings)
-  const [issues, setIssues] = useState<Issue[]>([{ id: 301, room: 1, description: 'The projector intermittently loses its HDMI connection.', date: localDate(-1), status: 'In Progress' }])
-  const [notices, setNotices] = useState<Notice[]>([
+  const [rooms, setRooms] = usePersistentState<Room[]>('rooms', initialRooms, isRecordArray)
+  const [bookings, setBookings] = usePersistentState<Booking[]>('bookings', initialBookings, isRecordArray)
+  const [issues, setIssues] = usePersistentState<Issue[]>('issues', [{ id: 301, room: 1, description: 'The projector intermittently loses its HDMI connection.', date: localDate(-1), status: 'In Progress' }], isRecordArray)
+  const [notices, setNotices] = usePersistentState<Notice[]>('notices', [
     { id: 201, title: 'Booking approved', copy: `Computer Lab 1 is confirmed for ${prettyDate(localDate(2))}, 10:00–11:00.`, date: localDate(), read: false, icon: 'check' },
     { id: 202, title: 'Upcoming booking reminder', copy: `Your Computer Lab 1 session is coming up on ${prettyDate(localDate(2))}.`, date: localDate(), read: false, icon: 'clock' },
     { id: 203, title: 'Booking not approved', copy: 'Your previous request for Discussion Room B was rejected.', date: localDate(-2), read: true, icon: 'alert' },
-  ])
-  const [waits, setWaits] = useState<Wait[]>([])
+  ], isRecordArray)
+  const [waits, setWaits] = usePersistentState<Wait[]>('waits', [], isRecordArray)
   const [menu, setMenu] = useState(false)
   const [signedIn, setSignedIn] = useState(false)
   const [roomId, setRoomId] = useState(1)
@@ -145,6 +165,22 @@ export default function App() {
   const results = rooms.filter(r => (!type || r.type === type) && r.capacity >= people && (!availability || roomState(r) === availability))
   const blockedRooms = rooms.filter(r => roomState(r) === 'Fully booked')
   const addNotice = (title: string, copy: string, icon = 'bell') => setNotices(prev => [{ id: Date.now(), title, copy, icon, date: localDate(), read: false }, ...prev])
+  const resetDemoData = () => {
+    if (!window.confirm('Reset demo data? This clears all bookings, rooms, issues, notifications and waiting list changes made in this browser and restores the original sample data.')) return
+    for (const key of ['rooms', 'bookings', 'issues', 'notices', 'waits']) {
+      try { localStorage.removeItem(`${STORE_PREFIX}.${key}`) } catch { /* ignore */ }
+    }
+    setRooms(initialRooms)
+    setBookings(initialBookings)
+    setIssues([{ id: 301, room: 1, description: 'The projector intermittently loses its HDMI connection.', date: localDate(-1), status: 'In Progress' }])
+    setNotices([
+      { id: 201, title: 'Booking approved', copy: `Computer Lab 1 is confirmed for ${prettyDate(localDate(2))}, 10:00–11:00.`, date: localDate(), read: false, icon: 'check' },
+      { id: 202, title: 'Upcoming booking reminder', copy: `Your Computer Lab 1 session is coming up on ${prettyDate(localDate(2))}.`, date: localDate(), read: false, icon: 'clock' },
+      { id: 203, title: 'Booking not approved', copy: 'Your previous request for Discussion Room B was rejected.', date: localDate(-2), read: true, icon: 'alert' },
+    ])
+    setWaits([])
+    go(isAdmin ? 'admin' : 'home', 'Demo data reset to the original sample data.')
+  }
   const openRoom = (id: number) => { setRoomId(id); go('room') }
   const resetFilters = () => { setType(''); setPeople(1); setAvailability(''); setDate(localDate()); setStart('09:00'); setEnd('10:00'); setError('') }
   const browse = (roomType = '') => { resetFilters(); setType(roomType); go('browse') }
@@ -383,8 +419,8 @@ export default function App() {
     </main>
     <footer className="mt-auto border-t border-[#dce6ef] bg-white">
       <div className={`${wrap} flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-6`}>
-        <div><Brand onClick={() => go('home')}/><p className="mt-2 text-muted">Room booking prototype · Changes reset on refresh.</p></div>
-        <nav aria-label="Support links" className="flex flex-wrap gap-1"><button className={textButton} onClick={() => go('wait')}><Icon name="clock" size={17}/> Waiting List</button><button className={textButton} onClick={() => go('issues')}><Icon name="alert" size={17}/> Report Room Issues</button><button className={textButton} onClick={() => go(isAdmin ? 'home' : 'admin')}><Icon name="shield" size={17}/> {isAdmin ? 'Student View' : 'Admin Dashboard'}</button></nav>
+        <div><Brand onClick={() => go('home')}/><p className="mt-2 text-muted">Room booking prototype · Demo data is saved in this browser and persists on refresh.</p></div>
+        <nav aria-label="Support links" className="flex flex-wrap gap-1"><button className={textButton} onClick={() => go('wait')}><Icon name="clock" size={17}/> Waiting List</button><button className={textButton} onClick={() => go('issues')}><Icon name="alert" size={17}/> Report Room Issues</button><button className={textButton} onClick={() => go(isAdmin ? 'home' : 'admin')}><Icon name="shield" size={17}/> {isAdmin ? 'Student View' : 'Admin Dashboard'}</button><button className={textButton} onClick={resetDemoData}><Icon name="close" size={17}/> Reset Demo Data</button></nav>
       </div>
     </footer>
   </div>
