@@ -1,0 +1,10 @@
+{
+  "description": "A university room booking platform for FCSIT students, staff, and administrators to find spaces, manage bookings, join waitlists, and report room issues.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
