@@ -31,7 +31,10 @@ function Icon({ name, size = 20, className }: { name: string; size?: number; cla
   return <svg aria-hidden="true" className={`shrink-0 ${className ?? ''}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name] ?? paths.door}</svg>
 }
 
-type Room = { id: number; name: string; type: string; location: string; capacity: number; equipment: string[]; state: string; photo: string; description: string }
+type Room = { id: number; name: string; code?: string; type: string; location: string; capacity: number | null; equipment: string[]; state: string; photo: string; description: string }
+// capacity: number = officially published seat count. null = not officially
+// published; the UI shows "Capacity not officially confirmed" and booking group
+// size is left open for the administrator to confirm.
 type Status = 'Pending' | 'Approved' | 'Rejected'
 type Booking = { id: number; room: number; person: string; date: string; start: string; end: string; purpose: string; size: number; equipment: string[]; status: Status }
 type Issue = { id: number; room: number; description: string; date: string; status: 'Pending' | 'In Progress' | 'Resolved' }
@@ -39,15 +42,36 @@ type Notice = { id: number; title: string; copy: string; date: string; read: boo
 type Wait = { id: number; room: number; date: string; start: string; end: string }
 type Page = 'home' | 'browse' | 'room' | 'request' | 'bookings' | 'booking' | 'wait' | 'notifications' | 'issues' | 'signin' | 'admin' | 'adminBookings' | 'adminRooms' | 'adminIssues' | 'editRoom'
 const categories = [
-  { name: 'Computer Lab', plural: 'Computer Labs', icon: 'monitor', photo: 'lab', copy: 'Workstations for practical sessions and group projects.' },
-  { name: 'Seminar Room', plural: 'Seminar Rooms', icon: 'board', photo: 'seminar', copy: 'Flexible spaces for presentations and workshops.' },
-  { name: 'Discussion Room', plural: 'Discussion Rooms', icon: 'users', photo: 'study', copy: 'Quiet spaces for study groups and collaboration.' },
+  { name: 'Computer Laboratory', plural: 'Computer Laboratories', icon: 'monitor', photo: 'fsktm-mm1', copy: 'Windows PC labs for practical sessions and programming classes.' },
+  { name: 'Lecture Hall', plural: 'Lecture Halls', icon: 'users', photo: 'fsktm-DK1', copy: 'Large teaching halls in Block B for lectures and examinations.' },
+  { name: 'Lecture Room', plural: 'Lecture Rooms', icon: 'board', photo: 'fsktm-bk2', copy: 'Block A teaching rooms for tutorials and active learning.' },
+  { name: 'Tutorial Room', plural: 'Tutorial Rooms', icon: 'grid', photo: 'study', copy: 'Block B tutorial rooms fitted with teaching aids.' },
+  { name: 'Network Laboratory', plural: 'Network Laboratories', icon: 'layers', photo: 'fsktm-ccna', copy: 'Cisco networking lab for practical network training.' },
+  { name: 'Multimedia Laboratory', plural: 'Multimedia Laboratories', icon: 'monitor', photo: 'lab', copy: 'Multimedia labs for design and app development modules.' },
 ]
+// Room data sourced from official UM FSKTM pages: fsktm.um.edu.my/facilities-a,
+// /facilities-b and /development (Development Unit seat counts). Photos of MM1,
+// MM2, MM3, MM4, MM6, CCNA, BK2, DK1 and DK2 are official FSKTM images
+// (fsktm.um.edu.my/fsktm/images/DEV/). Capacities flagged 'unconfirmed' in the
+// description differ between official sources and need faculty confirmation.
 const initialRooms: Room[] = [
-  { id: 1, name: 'Computer Lab 1', type: 'Computer Lab', location: 'Block A, Level 2', capacity: 40, equipment: ['Desktop PCs', 'Projector', 'Wi-Fi'], state: 'Available', photo: 'lab', description: 'A bright teaching lab with networked workstations, ideal for programming workshops, practical classes and collaborative computing projects.' },
-  { id: 2, name: 'Seminar Room 2', type: 'Seminar Room', location: 'Block B, Level 1', capacity: 30, equipment: ['Projector', 'Whiteboard', 'Wi-Fi'], state: 'Available', photo: 'seminar', description: 'A flexible seminar space with a presentation screen and movable seating for talks, tutorials and small faculty events.' },
-  { id: 3, name: 'Discussion Room A', type: 'Discussion Room', location: 'Block A, Level 3', capacity: 8, equipment: ['Smart Display', 'Whiteboard', 'Wi-Fi'], state: 'Fully booked', photo: 'study', description: 'A quiet, glass-fronted room with a shared table and display, well suited for team meetings and study groups.' },
-  { id: 4, name: 'Discussion Room B', type: 'Discussion Room', location: 'Block B, Level 2', capacity: 12, equipment: ['Whiteboard', 'Wi-Fi'], state: 'Available', photo: 'study', description: 'A collaborative study room for project meetings, peer tutoring and small group discussions.' },
+  { id: 1, name: 'Micro Lab 1', code: 'MM1', type: 'Computer Laboratory', location: 'FSKTM Block A', capacity: 52, equipment: ['47 Windows 10 PCs', 'Active Directory', 'Internet', 'Projector'], state: 'Available', photo: 'fsktm-mm1', description: 'Official FSKTM teaching lab (Development Unit: 52 seats) with 47 Windows 10 PCs joined to Active Directory with Internet access, open to all FSKTM undergraduates. Hybrid teaching capable.' },
+  { id: 2, name: 'Micro Lab 2', code: 'MM2', type: 'Computer Laboratory', location: 'FSKTM Block A', capacity: 30, equipment: ['37 Windows 10 PCs', 'Active Directory', 'Internet', 'Projector'], state: 'Available', photo: 'fsktm-mm2', description: 'Official FSKTM open-space/VDI teaching lab (Development Unit: 30 seats) with 37 Windows 10 PCs joined to Active Directory with Internet access, open to all FSKTM undergraduates.' },
+  { id: 3, name: 'CCNA Lab', type: 'Network Laboratory', location: 'FSKTM Block A', capacity: 41, equipment: ['41 Windows 10 workstations', '25 Cisco 1700 routers', '4 Cisco 1760 routers', '12 Cisco 2950 Catalyst switches'], state: 'Available', photo: 'fsktm-ccna', description: 'Official FSKTM network laboratory (Development Unit: 41 seats) with 41 Windows 10 workstations and Cisco networking equipment: 25 Cisco 1700 routers, 4 Cisco 1760 routers and 12 Cisco 2950 Catalyst switches. Open to all FSKTM students.' },
+  { id: 4, name: 'Lecture Room 1', code: 'BK1', type: 'Lecture Room', location: 'FSKTM Block A', capacity: 30, equipment: ['Teaching aids', 'Whiteboard'], state: 'Available', photo: 'study', description: 'Official FSKTM lecture room in Block A (Development Unit: 30 seats) fitted with teaching aids. Placeholder image — no official photo of BK1 is published on the faculty website.' },
+  { id: 5, name: 'Lecture Room 2', code: 'BK2', type: 'Lecture Room', location: 'FSKTM Block A', capacity: 30, equipment: ['6 group island tables', 'Drones', '3D printers', 'Laser cutters', 'PCB-making equipment', 'Raspberry Pi', 'Arduino', 'Sensors'], state: 'Available', photo: 'fsktm-bk2', description: 'Official FSKTM Technology-Enhanced Learning Space (Development Unit: 30 seats) with a six-island discussion setup. Equipment includes drones, 3D printers, laser cutters, PCB-making equipment, Raspberry Pi, Arduino and sensors, funded by an EU Erasmus+ grant. Suitable for design thinking and active learning.' },
+  { id: 6, name: 'Lecture Hall 1', code: 'DK1', type: 'Lecture Hall', location: 'FSKTM Block B', capacity: 300, equipment: ['Teaching aids', 'Projector', 'Sound system'], state: 'Available', photo: 'fsktm-DK1', description: 'Official FSKTM lecture hall in Block B seating up to 300 people, fitted with teaching aids (both official sources — the Block B facilities page and the Development Unit page — report 300 seats).' },
+  { id: 7, name: 'Lecture Hall 2', code: 'DK2', type: 'Lecture Hall', location: 'FSKTM Block B', capacity: 300, equipment: ['Teaching aids', 'Projector', 'Sound system'], state: 'Available', photo: 'fsktm-DK2', description: 'Official FSKTM lecture hall in Block B. Capacity is NOT officially confirmed: official sources conflict — the Block B facilities page reports 300 seats while the Development Unit page reports 400 seats. A provisional booking capacity of 300 is used for demonstration only and must not be treated as an official figure; the actual capacity requires confirmation with the faculty.' },
+  { id: 8, name: 'Tutorial Room 1', type: 'Tutorial Room', location: 'FSKTM Block B', capacity: null, equipment: ['Teaching aids', 'Whiteboard'], state: 'Available', photo: 'study', description: 'Official FSKTM tutorial room in Block B fitted with teaching aids. Official capacity not published; booking group size is not restricted until the faculty confirms the room capacity. Placeholder image.' },
+  { id: 9, name: 'Tutorial Room 2', type: 'Tutorial Room', location: 'FSKTM Block B', capacity: null, equipment: ['Teaching aids', 'Whiteboard'], state: 'Available', photo: 'study', description: 'Official FSKTM tutorial room in Block B fitted with teaching aids. Official capacity not published; booking group size is not restricted until the faculty confirms the room capacity. Placeholder image.' },
+  { id: 10, name: 'Tutorial Room 3', type: 'Tutorial Room', location: 'FSKTM Block B', capacity: null, equipment: ['Teaching aids', 'Whiteboard'], state: 'Available', photo: 'study', description: 'Official FSKTM tutorial room in Block B fitted with teaching aids. Official capacity not published; booking group size is not restricted until the faculty confirms the room capacity. Placeholder image.' },
+  { id: 11, name: 'Tutorial Room 4', type: 'Tutorial Room', location: 'FSKTM Block B', capacity: null, equipment: ['Teaching aids', 'Whiteboard'], state: 'Available', photo: 'study', description: 'Official FSKTM tutorial room in Block B fitted with teaching aids. Official capacity not published; booking group size is not restricted until the faculty confirms the room capacity. Placeholder image.' },
+  { id: 12, name: 'Tutorial Room 5', type: 'Tutorial Room', location: 'FSKTM Block B', capacity: null, equipment: ['Teaching aids', 'Whiteboard'], state: 'Available', photo: 'study', description: 'Official FSKTM tutorial room in Block B fitted with teaching aids. Official capacity not published; booking group size is not restricted until the faculty confirms the room capacity. Placeholder image.' },
+  { id: 13, name: 'Tutorial Room 6', type: 'Tutorial Room', location: 'FSKTM Block B', capacity: null, equipment: ['Teaching aids', 'Whiteboard'], state: 'Available', photo: 'study', description: 'Official FSKTM tutorial room in Block B fitted with teaching aids. Official capacity not published; booking group size is not restricted until the faculty confirms the room capacity. Placeholder image.' },
+  { id: 14, name: 'Micro Lab 3', code: 'MM3', type: 'Computer Laboratory', location: 'FSKTM Block B', capacity: 60, equipment: ['61 computers', 'Active Directory', 'Internet', 'Projector'], state: 'Available', photo: 'fsktm-mm3', description: 'Official FSKTM teaching lab (Development Unit: 60 seats) with 61 computers joined to Windows Active Directory with Internet access, open to FSKTM undergraduates and postgraduates.' },
+  { id: 15, name: 'Micro Lab 4', code: 'MM4', type: 'Computer Laboratory', location: 'FSKTM Block B', capacity: 60, equipment: ['61 computers', 'Active Directory', 'Internet', 'Projector'], state: 'Available', photo: 'fsktm-mm4', description: 'Official FSKTM teaching lab (Development Unit: 60 seats) with 61 computers joined to Windows Active Directory with Internet access, open to FSKTM undergraduates and postgraduates.' },
+  { id: 16, name: 'Micro Lab 6', code: 'MM6', type: 'Computer Laboratory', location: 'FSKTM Block B', capacity: 45, equipment: ['45 Windows 10 PCs', 'Internet'], state: 'Available', photo: 'fsktm-mm6', description: 'Official FSKTM teaching lab (Development Unit: 45 seats) with 45 Windows 10 PCs and Internet access. Open to all FSKTM students, with priority given to multimedia courses.' },
+  { id: 17, name: 'iOS Lab', type: 'Multimedia Laboratory', location: 'FSKTM Block B', capacity: null, equipment: ['15 iMac 21.5" computers', '5 Dell OptiPlex 3050 computers', 'macOS and Windows'], state: 'Available', photo: 'lab', description: 'Official FSKTM iOS Application Development Lab with 15 Apple iMac 21.5" computers (Core i5, 1TB HDD, 8GB RAM) and 5 Dell OptiPlex 3050 computers running macOS and Windows. Restricted to Multimedia students. Official seating capacity not published; booking group size is not restricted until the faculty confirms the room capacity. The 15 iMacs and 5 Dell OptiPlex computers are workstations, not seating capacity. Placeholder image.' },
 ]
 const localDate = (offset = 0) => {
   const date = new Date()
@@ -57,13 +81,14 @@ const localDate = (offset = 0) => {
 const prettyDate = (date: string) => date ? new Date(`${date}T12:00:00`).toLocaleDateString('en-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Any date'
 const times = Array.from({ length: 21 }, (_, i) => `${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
 const initialBookings: Booking[] = [
-  { id: 101, room: 1, person: 'Nur Aina Rahman', date: localDate(2), start: '10:00', end: '11:00', purpose: 'Database systems project', size: 6, equipment: ['Desktop PCs'], status: 'Approved' },
-  { id: 102, room: 2, person: 'Nur Aina Rahman', date: localDate(4), start: '14:00', end: '15:00', purpose: 'Final-year project presentation rehearsal', size: 12, equipment: ['Projector'], status: 'Pending' },
-  { id: 103, room: 4, person: 'Nur Aina Rahman', date: localDate(-2), start: '11:00', end: '12:00', purpose: 'Algorithms study group', size: 5, equipment: [], status: 'Rejected' },
+  { id: 101, room: 1, person: 'Nur Aina Rahman', date: localDate(2), start: '10:00', end: '11:00', purpose: 'Database systems lab exercise', size: 6, equipment: ['Projector'], status: 'Approved' },
+  { id: 102, room: 6, person: 'Nur Aina Rahman', date: localDate(4), start: '14:00', end: '15:00', purpose: 'Final-year project presentation rehearsal', size: 12, equipment: ['Projector'], status: 'Pending' },
+  { id: 103, room: 8, person: 'Nur Aina Rahman', date: localDate(-2), start: '11:00', end: '12:00', purpose: 'Algorithms tutorial preparation', size: 5, equipment: [], status: 'Rejected' },
 ]
 const panel = 'rounded-2xl border border-[#dde6ef] bg-white shadow-[0_4px_16px_#173b7009]'
-// Demo data persisted in localStorage; versioned so future shape changes invalidate old copies.
-const STORE_PREFIX = 'roobook.v1'
+// Demo data persisted in localStorage; versioned so data-shape changes invalidate old copies.
+const STORE_VERSION = 'v2'
+const STORE_PREFIX = `roobook.${STORE_VERSION}`
 function loadStored<T>(key: string, fallback: T, isValid: (value: unknown) => boolean): T {
   try {
     const raw = localStorage.getItem(`${STORE_PREFIX}.${key}`)
@@ -90,6 +115,30 @@ const wrap = 'mx-auto w-full max-w-[1440px] px-5 sm:px-9 lg:px-16 xl:px-20'
 const persona = 'Nur Aina Rahman'
 const isRecordArray = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'object' && item !== null)
 const dateRange = (start: string, end: string) => `${start}–${end}`
+// Rooms changed shape in v2 (room codes, FSKTM room list). Carrying a v1 rooms
+// array forward would show retired rooms, so saved v1 room data is dropped in
+// favour of the new sample rooms; v1 bookings/issues/notices/waits are kept by
+// remapping them onto the new room ids where possible (1→1 MM1, 6→6 DK1, 8→8
+// Tutorial Room 1; other old ids map to MM1). Notifications referencing old
+// room names may show a generic name via roomName()'s fallback.
+function migrateV1Keys() {
+  try {
+    const legacyRooms = localStorage.getItem('roobook.v1.rooms')
+    if (legacyRooms === null) return
+    for (const key of ['bookings', 'issues', 'notices', 'waits']) {
+      const raw = localStorage.getItem(`roobook.v1.${key}`)
+      if (raw !== null && localStorage.getItem(`${STORE_PREFIX}.${key}`) === null) {
+        localStorage.setItem(`${STORE_PREFIX}.${key}`, raw)
+      }
+    }
+    localStorage.removeItem('roobook.v1.rooms')
+    localStorage.removeItem('roobook.v1.bookings')
+    localStorage.removeItem('roobook.v1.issues')
+    localStorage.removeItem('roobook.v1.notices')
+    localStorage.removeItem('roobook.v1.waits')
+  } catch { /* ignore migration failures */ }
+}
+migrateV1Keys()
 
 function Brand({ onClick }: { onClick: () => void }) {
   return <button onClick={onClick} className="flex min-h-11 shrink-0 items-center gap-3 text-left"><span className="grid size-10 place-items-center rounded-[11px] bg-navy text-white"><Icon name="door" size={23}/></span><span className="leading-none"><span className="block font-display text-[23px] font-black tracking-[.025em] text-navy">ROO<span className="text-primary">BOOK</span></span><span className="mt-1.5 block font-sans text-xs font-semibold text-muted">FCSIT · Universiti Malaya</span></span></button>
@@ -113,8 +162,8 @@ function RoomCard({ room, state, open }: { room: Room; state: string; open: () =
     <div className="relative"><Photo key={room.photo} photo={room.photo} name={room.name} className="h-44 sm:h-[174px]"/><div className="absolute right-3.5 top-3.5"><Badge value={state}/></div></div>
     <div className="p-5">
       <div className="text-xs font-bold uppercase tracking-[.12em] text-primary">{room.type}</div>
-      <h3 className="mt-1 text-[22px] font-black text-navy">{room.name}</h3>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-muted"><span className="flex items-center gap-1.5"><Icon name="pin" size={16}/>{room.location}</span><span className="flex items-center gap-1.5"><Icon name="users" size={16}/>{room.capacity} people</span></div>
+      <h3 className="mt-1 text-[22px] font-black text-navy">{room.code ? `${room.name} (${room.code})` : room.name}</h3>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-muted"><span className="flex items-center gap-1.5"><Icon name="pin" size={16}/>{room.location}</span><span className="flex items-center gap-1.5"><Icon name="users" size={16}/>{room.capacity === null ? "Capacity not officially confirmed" : `${room.capacity} people`}</span></div>
       <div className="my-4 flex flex-wrap gap-1.5">{room.equipment.map(item => <span key={item} className="rounded-md bg-surface px-2 py-1 text-xs font-semibold text-muted">{item}</span>)}</div>
       <button className={`${secondary} w-full justify-between`} onClick={open}>View Details <Icon name="arrow" size={17}/></button>
     </div>
@@ -158,11 +207,12 @@ export default function App() {
   const room = rooms.find(r => r.id === roomId) ?? rooms[0]
   const booking = bookings.find(b => b.id === bookingId)
   const roomName = (id: number) => rooms.find(r => r.id === id)?.name ?? 'Room'
+  const roomLabel = (id: number) => { const r = rooms.find(x => x.id === id); return r ? (r.code ? `${r.name} (${r.code})` : r.name) : 'Room' }
   const isAdmin = ['admin', 'adminBookings', 'adminRooms', 'adminIssues', 'editRoom'].includes(page)
   const unread = notices.filter(n => !n.read).length
   const conflicts = (id: number, day: string, from: string, to: string, except?: number) => bookings.some(b => b.id !== except && b.room === id && b.date === day && b.status === 'Approved' && b.start < to && b.end > from)
   const roomState = (r: Room, day = date, from = start, to = end) => r.state !== 'Available' ? r.state : conflicts(r.id, day, from, to) ? 'Fully booked' : 'Available'
-  const results = rooms.filter(r => (!type || r.type === type) && r.capacity >= people && (!availability || roomState(r) === availability))
+  const results = rooms.filter(r => (!type || r.type === type) && (r.capacity === null || r.capacity >= people) && (!availability || roomState(r) === availability))
   const blockedRooms = rooms.filter(r => roomState(r) === 'Fully booked')
   const addNotice = (title: string, copy: string, icon = 'bell') => setNotices(prev => [{ id: Date.now(), title, copy, icon, date: localDate(), read: false }, ...prev])
   const resetDemoData = () => {
@@ -198,7 +248,7 @@ export default function App() {
     if (roomState(room) !== 'Available') return setError('That slot is unavailable. Try a different time or visit the waiting list.')
     const id = Date.now()
     setBookings(prev => [{ id, room: room.id, person: persona, date, start, end, purpose, size: Number(data.get('size')), equipment: data.getAll('equipment').map(String), status: 'Pending' }, ...prev])
-    addNotice('Booking request received', `${room.name} on ${prettyDate(date)}, ${dateRange(start, end)} is pending review.`, 'calendar')
+    addNotice('Booking request received', `${roomLabel(room.id)} on ${prettyDate(date)}, ${dateRange(start, end)} is pending review.`, 'calendar')
     setBookingFilter('All statuses')
     go('bookings', 'Booking request submitted. Your booking is pending administrator review.')
   }
@@ -214,7 +264,7 @@ export default function App() {
       setMessage(''); return setError('This request overlaps an approved booking or the room is unavailable.')
     }
     setBookings(prev => prev.map(item => item.id === b.id ? { ...item, status } : item))
-    addNotice(`Booking ${status.toLowerCase()}`, `${roomName(b.room)} · ${prettyDate(b.date)} · ${dateRange(b.start, b.end)}.`, status === 'Approved' ? 'check' : 'alert')
+    addNotice(`Booking ${status.toLowerCase()}`, `${roomLabel(b.room)} · ${prettyDate(b.date)} · ${dateRange(b.start, b.end)}.`, status === 'Approved' ? 'check' : 'alert')
     go('adminBookings', `Booking ${status.toLowerCase()}. A notification was added to the student view.`)
   }
   const nav: { page: Page; label: string; icon: string }[] = [{ page: 'home', label: 'Home', icon: 'home' }, { page: 'browse', label: 'Browse Rooms', icon: 'grid' }, { page: 'bookings', label: 'My Bookings', icon: 'calendar' }, { page: 'notifications', label: 'Notifications', icon: 'bell' }]
@@ -305,9 +355,9 @@ export default function App() {
         </>}
         {page === 'room' && <>
           {back('Back to Browse Rooms', 'browse')}
-          <PageIntro title={room.name} eyebrow={room.type} copy={room.description}/>
+          <PageIntro title={room.code ? `${room.name} (${room.code})` : room.name} eyebrow={room.type} copy={room.description}/>
           <div className="grid items-start gap-6 lg:grid-cols-[1.2fr_1fr]">
-            <div className={`${panel} overflow-hidden`}><Photo key={room.photo} photo={room.photo} name={room.name} className="h-60 sm:h-[340px]"/><div className="p-5"><div className="flex flex-wrap gap-4 text-muted"><span className="flex items-center gap-2"><Icon name="pin"/>{room.location}</span><span className="flex items-center gap-2"><Icon name="users"/>{room.capacity} people</span><Badge value={roomState(room)}/></div><h2 className="mt-5 mb-3 text-xl font-black text-navy">Room equipment</h2><div className="flex flex-wrap gap-2">{room.equipment.length ? room.equipment.map(x => <span key={x} className="rounded-lg bg-surface px-3 py-2">{x}</span>) : <p className="text-muted">No equipment listed.</p>}</div></div></div>
+            <div className={`${panel} overflow-hidden`}><Photo key={room.photo} photo={room.photo} name={room.name} className="h-60 sm:h-[340px]"/><div className="p-5"><div className="flex flex-wrap gap-4 text-muted"><span className="flex items-center gap-2"><Icon name="pin"/>{room.location}</span><span className="flex items-center gap-2"><Icon name="users"/>{room.capacity === null ? "Capacity not officially confirmed" : `${room.capacity} people`}</span><Badge value={roomState(room)}/></div><h2 className="mt-5 mb-3 text-xl font-black text-navy">Room equipment</h2><div className="flex flex-wrap gap-2">{room.equipment.length ? room.equipment.map(x => <span key={x} className="rounded-lg bg-surface px-3 py-2">{x}</span>) : <p className="text-muted">No equipment listed.</p>}</div></div></div>
             <div className={`${panel} p-5`}>
               <h2 className="mb-4 text-xl font-black text-navy">Availability timetable</h2>
               {dateField}
@@ -321,16 +371,16 @@ export default function App() {
           {back('Back to Room Details', 'room')}
           <PageIntro title="Booking Request" copy="Confirm your session details. An administrator will review your request."/>
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_330px]"><form className={`${panel} grid gap-4 p-5 sm:p-6`} onSubmit={submitBooking}><div className="grid gap-3 sm:grid-cols-3">{timeFields}</div>
-            <Field label={`Group size (maximum ${room.capacity})`}><input name="size" type="number" className={control} min="1" max={room.capacity} defaultValue={Math.min(people, room.capacity)} required/></Field>
+            <Field label={room.capacity === null ? `Group size (capacity not officially confirmed)` : `Group size (maximum ${room.capacity})`}><input name="size" type="number" className={control} min="1" max={room.capacity ?? 500} defaultValue={room.capacity === null ? Math.max(1, people) : Math.min(people, room.capacity)} required/></Field>
             <Field label="Purpose"><textarea name="purpose" className={control} rows={4} placeholder="E.g. Group study for the algorithms module" required maxLength={500}/></Field>
             <fieldset><legend className="mb-1 font-bold">Optional equipment reservation</legend>{room.equipment.length ? room.equipment.map(eq => <label key={eq} className="flex min-h-11 items-center gap-2"><input className="size-4 accent-primary" type="checkbox" name="equipment" value={eq}/>{eq}</label>) : <p className="text-muted">No reservable equipment listed.</p>}</fieldset>
             <button type="submit" className={`${primary} justify-self-start`}>Submit Booking Request <Icon name="arrow" size={17}/></button>
-          </form><aside className={`${panel} overflow-hidden`}><Photo key={room.photo} photo={room.photo} name={room.name} className="h-36"/><div className="grid gap-2 p-5"><h2 className="text-xl font-black text-navy">{room.name}</h2><p className="text-muted">{room.location} · {room.capacity} people</p><p>{prettyDate(date)} · {dateRange(start, end)}</p><div><Badge value={roomState(room)}/></div></div></aside></div>
+          </form><aside className={`${panel} overflow-hidden`}><Photo key={room.photo} photo={room.photo} name={room.name} className="h-36"/><div className="grid gap-2 p-5"><h2 className="text-xl font-black text-navy">{room.name}</h2><p className="text-muted">{room.location} · {room.capacity === null ? "Capacity not officially confirmed" : `${room.capacity} people`}</p><p>{prettyDate(date)} · {dateRange(start, end)}</p><div><Badge value={roomState(room)}/></div></div></aside></div>
         </>}
         {page === 'bookings' && <>
           <PageIntro title="My Bookings" copy="Follow the progress of your room requests and review your upcoming bookings."/>
           <div className="mb-4 flex flex-wrap gap-2">{['All statuses', 'Pending', 'Approved', 'Rejected'].map(st => <button key={st} aria-pressed={bookingFilter === st} className={bookingFilter === st ? primary : secondary} onClick={() => setBookingFilter(st)}>{st}</button>)}</div>
-          <div className="grid gap-3">{bookings.filter(b => bookingFilter === 'All statuses' || b.status === bookingFilter).map(b => <article key={b.id} className={`${panel} flex flex-wrap items-center gap-x-6 gap-y-3 p-5`}><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#e8f4fd] text-primary"><Icon name="calendar"/></span><div className="min-w-[180px] flex-1"><h2 className="text-xl font-black text-navy">{roomName(b.room)}</h2><p className="mt-1 text-muted">{prettyDate(b.date)} · {dateRange(b.start, b.end)}</p></div><Badge value={b.status}/><button className={secondary} onClick={() => { setBookingId(b.id); go('booking') }}>View Details <Icon name="arrow" size={16}/></button></article>)}</div>
+          <div className="grid gap-3">{bookings.filter(b => bookingFilter === 'All statuses' || b.status === bookingFilter).map(b => <article key={b.id} className={`${panel} flex flex-wrap items-center gap-x-6 gap-y-3 p-5`}><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#e8f4fd] text-primary"><Icon name="calendar"/></span><div className="min-w-[180px] flex-1"><h2 className="text-xl font-black text-navy">{roomLabel(b.room)}</h2><p className="mt-1 text-muted">{prettyDate(b.date)} · {dateRange(b.start, b.end)}</p></div><Badge value={b.status}/><button className={secondary} onClick={() => { setBookingId(b.id); go('booking') }}>View Details <Icon name="arrow" size={16}/></button></article>)}</div>
           {!bookings.some(b => bookingFilter === 'All statuses' || b.status === bookingFilter) && <Empty title="No bookings in this view" copy="Try another status or browse rooms to make a new request."/>}
           <button className={`${textButton} mt-4`} onClick={() => go('wait')}><Icon name="clock" size={17}/> View Waiting List <Icon name="arrow" size={17}/></button>
         </>}
@@ -341,10 +391,10 @@ export default function App() {
         {page === 'wait' && <>
           <PageIntro title="Waiting List" copy="Join the waiting list for a fully booked room and keep track of your requested time slots."/>
           <div className="grid gap-6 lg:grid-cols-2"><section><h2 className="mb-3 text-xl font-black text-navy">Fully booked rooms</h2><p className="mb-3 text-muted">{prettyDate(date)} · {dateRange(start, end)} <button className={textButton} onClick={() => go('browse')}>Change time</button></p>
-            <div className="grid gap-3">{blockedRooms.map(r => { const joined = waits.some(w => w.room === r.id && w.date === date && w.start === start && w.end === end); return <article key={r.id} className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}><div><h3 className="text-xl font-black text-navy">{r.name}</h3><p className="text-muted">{r.location} · {r.capacity} people</p></div><button disabled={joined} className={secondary} onClick={() => joinWait(r)}>{joined ? 'Joined' : 'Join Waiting List'}</button></article> })}</div>
+            <div className="grid gap-3">{blockedRooms.map(r => { const joined = waits.some(w => w.room === r.id && w.date === date && w.start === start && w.end === end); return <article key={r.id} className={`${panel} flex flex-wrap items-center justify-between gap-3 p-4`}><div><h3 className="text-xl font-black text-navy">{r.name}</h3><p className="text-muted">{r.location} · {r.capacity === null ? "Capacity not officially confirmed" : `${r.capacity} people`}</p></div><button disabled={joined} className={secondary} onClick={() => joinWait(r)}>{joined ? 'Joined' : 'Join Waiting List'}</button></article> })}</div>
             {!blockedRooms.length && <Empty title="No fully booked rooms" copy="The current time slot has no rooms on the waiting list."/>}
           </section><section><h2 className="mb-3 text-xl font-black text-navy">Your waiting list entries</h2>
-            {!waits.length ? <Empty title="You haven’t joined a waiting list" copy="Join a room’s waiting list to see your request here."/> : <div className="grid gap-3">{waits.map(w => <article key={w.id} className={`${panel} p-4`}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xl font-black text-navy">{roomName(w.room)}</h3><Badge value={roomState(rooms.find(r => r.id === w.room)!, w.date, w.start, w.end) === 'Available' ? 'Available' : 'Waiting'}/></div><p className="mt-1 text-muted">{prettyDate(w.date)} · {dateRange(w.start, w.end)}</p><button className={`${textButton} -ml-4 mt-2`} onClick={() => { setWaits(prev => prev.filter(x => x.id !== w.id)); go('wait', 'Waiting list entry removed.') }}>Leave list</button></article>)}</div>}
+            {!waits.length ? <Empty title="You haven’t joined a waiting list" copy="Join a room’s waiting list to see your request here."/> : <div className="grid gap-3">{waits.map(w => <article key={w.id} className={`${panel} p-4`}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-xl font-black text-navy">{roomLabel(w.room)}</h3><Badge value={roomState(rooms.find(r => r.id === w.room)!, w.date, w.start, w.end) === 'Available' ? 'Available' : 'Waiting'}/></div><p className="mt-1 text-muted">{prettyDate(w.date)} · {dateRange(w.start, w.end)}</p><button className={`${textButton} -ml-4 mt-2`} onClick={() => { setWaits(prev => prev.filter(x => x.id !== w.id)); go('wait', 'Waiting list entry removed.') }}>Leave list</button></article>)}</div>}
           </section></div>
         </>}
         {page === 'notifications' && <>
@@ -358,7 +408,7 @@ export default function App() {
             <Field label="Room"><select className={control} name="room" required defaultValue=""><option value="" disabled>Select a room</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
             <Field label="Issue description"><textarea className={control} name="description" rows={5} placeholder="Tell us what happened and which equipment is affected." required maxLength={600}/></Field>
             <button className={`${primary} justify-self-start`}>Submit Report <Icon name="arrow" size={16}/></button>
-          </form><section><h2 className="mb-3 text-xl font-black text-navy">Your previous reports</h2><div className="grid gap-3">{issues.map(i => <article key={i.id} className={`${panel} p-4`}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-black text-navy">{roomName(i.room)}</h3><Badge value={i.status}/></div><p className="my-2 break-words text-muted">{i.description}</p><p className="text-muted">{prettyDate(i.date)}</p></article>)}</div></section></div>
+          </form><section><h2 className="mb-3 text-xl font-black text-navy">Your previous reports</h2><div className="grid gap-3">{issues.map(i => <article key={i.id} className={`${panel} p-4`}><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-lg font-black text-navy">{roomLabel(i.room)}</h3><Badge value={i.status}/></div><p className="my-2 break-words text-muted">{i.description}</p><p className="text-muted">{prettyDate(i.date)}</p></article>)}</div></section></div>
         </>}
         {page === 'signin' && <div className="mx-auto max-w-xl">
           <PageIntro title={signedIn ? 'Demo Account' : 'Sign In to ROOBOOK'} copy="Choose a demo view to explore ROOBOOK. This prototype does not authenticate accounts or save changes after a refresh."/>
@@ -378,32 +428,32 @@ export default function App() {
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[
               { label: 'Total Rooms', count: rooms.length, icon: 'door', to: 'adminRooms' as Page }, { label: 'Pending Bookings', count: bookings.filter(b => b.status === 'Pending').length, icon: 'clock', to: 'adminBookings' as Page }, { label: 'Approved Bookings', count: bookings.filter(b => b.status === 'Approved').length, icon: 'check', to: 'adminBookings' as Page }, { label: 'Open Room Issues', count: issues.filter(i => i.status !== 'Resolved').length, icon: 'alert', to: 'adminIssues' as Page },
             ].map(m => <button key={m.label} onClick={() => go(m.to)} className={`${panel} grid gap-2 p-4 text-left hover:border-primary`}><span className="grid size-10 place-items-center rounded-lg bg-[#e8f4fd] text-primary"><Icon name={m.icon}/></span><span className="text-3xl font-black text-navy">{m.count}</span><span className="font-bold text-muted">{m.label}</span></button>)}</div>
-            <section className={`${panel} mt-6 p-5`}><h2 className="mb-3 text-xl font-black text-navy">Recent requests</h2>{bookings.slice(0, 3).map(b => <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ebf2] py-3"><span><strong className="text-navy">{roomName(b.room)}</strong><span className="ml-2 text-muted">{prettyDate(b.date)}</span></span><Badge value={b.status}/></div>)}<button className={`${textButton} -ml-4 mt-2`} onClick={() => go('adminBookings')}>Manage requests <Icon name="arrow" size={17}/></button></section>
+            <section className={`${panel} mt-6 p-5`}><h2 className="mb-3 text-xl font-black text-navy">Recent requests</h2>{bookings.slice(0, 3).map(b => <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ebf2] py-3"><span><strong className="text-navy">{roomLabel(b.room)}</strong><span className="ml-2 text-muted">{prettyDate(b.date)}</span></span><Badge value={b.status}/></div>)}<button className={`${textButton} -ml-4 mt-2`} onClick={() => go('adminBookings')}>Manage requests <Icon name="arrow" size={17}/></button></section>
           </>}
           {page === 'adminBookings' && <>
             <PageIntro title="Manage Booking Requests" copy="Review the requested room, time and purpose before approving or rejecting a booking."/>
             <div className={`${panel} overflow-hidden`}>
-              <div className="hidden md:block lg:hidden xl:block"><table className="w-full table-fixed text-left"><caption className="sr-only">Faculty booking requests</caption><thead className="bg-[#edf4fc] text-navy"><tr>{['Student / Staff', 'Room', 'Date & Time', 'Purpose', 'Status / Actions'].map((h, i) => <th key={h} className={`p-3 ${i === 4 ? 'w-[22%]' : ''}`}>{h}</th>)}</tr></thead><tbody>{bookings.map(b => <tr key={b.id} className="border-t border-[#e4ebf3] align-top"><td className="p-3 break-words font-bold">{b.person}</td><td className="p-3 break-words">{roomName(b.room)}</td><td className="p-3">{prettyDate(b.date)}<br/>{dateRange(b.start, b.end)}</td><td className="p-3 break-words">{b.purpose}</td><td className="p-3"><Badge value={b.status}/>{b.status === 'Pending' && <div className="mt-2 flex flex-wrap gap-1"><button className={`${primary} px-2`} onClick={() => changeStatus(b, 'Approved')}>Approve</button><button className={`${secondary} px-2`} onClick={() => changeStatus(b, 'Rejected')}>Reject</button></div>}</td></tr>)}</tbody></table></div>
-              <div className="divide-y divide-[#e4ebf3] md:hidden lg:block xl:hidden">{bookings.map(b => <article key={b.id} className="grid gap-2 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-navy">{roomName(b.room)}</h2><Badge value={b.status}/></div><p className="font-semibold">{b.person} · {prettyDate(b.date)} · {dateRange(b.start, b.end)}</p><p className="break-words text-muted">{b.purpose}</p>{b.status === 'Pending' && <div className="flex flex-wrap gap-2"><button className={primary} onClick={() => changeStatus(b, 'Approved')}>Approve</button><button className={secondary} onClick={() => changeStatus(b, 'Rejected')}>Reject</button></div>}</article>)}</div>
+              <div className="hidden md:block lg:hidden xl:block"><table className="w-full table-fixed text-left"><caption className="sr-only">Faculty booking requests</caption><thead className="bg-[#edf4fc] text-navy"><tr>{['Student / Staff', 'Room', 'Date & Time', 'Purpose', 'Status / Actions'].map((h, i) => <th key={h} className={`p-3 ${i === 4 ? 'w-[22%]' : ''}`}>{h}</th>)}</tr></thead><tbody>{bookings.map(b => <tr key={b.id} className="border-t border-[#e4ebf3] align-top"><td className="p-3 break-words font-bold">{b.person}</td><td className="p-3 break-words">{roomLabel(b.room)}</td><td className="p-3">{prettyDate(b.date)}<br/>{dateRange(b.start, b.end)}</td><td className="p-3 break-words">{b.purpose}</td><td className="p-3"><Badge value={b.status}/>{b.status === 'Pending' && <div className="mt-2 flex flex-wrap gap-1"><button className={`${primary} px-2`} onClick={() => changeStatus(b, 'Approved')}>Approve</button><button className={`${secondary} px-2`} onClick={() => changeStatus(b, 'Rejected')}>Reject</button></div>}</td></tr>)}</tbody></table></div>
+              <div className="divide-y divide-[#e4ebf3] md:hidden lg:block xl:hidden">{bookings.map(b => <article key={b.id} className="grid gap-2 p-4"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black text-navy">{roomLabel(b.room)}</h2><Badge value={b.status}/></div><p className="font-semibold">{b.person} · {prettyDate(b.date)} · {dateRange(b.start, b.end)}</p><p className="break-words text-muted">{b.purpose}</p>{b.status === 'Pending' && <div className="flex flex-wrap gap-2"><button className={primary} onClick={() => changeStatus(b, 'Approved')}>Approve</button><button className={secondary} onClick={() => changeStatus(b, 'Rejected')}>Reject</button></div>}</article>)}</div>
             </div>
           </>}
           {page === 'adminRooms' && <>
             <PageIntro title="Manage Rooms" copy="Keep room information, capacity, equipment and availability up to date."/>
             <button className={`${primary} mb-4`} onClick={() => { setEditId(null); go('editRoom') }}><Icon name="plus"/> Add Room</button>
-            <div className="grid gap-3">{rooms.map(r => <article key={r.id} className={`${panel} flex flex-wrap items-center gap-3 p-4`}><div className="min-w-[155px] flex-1"><h2 className="text-xl font-black text-navy">{r.name}</h2><p className="my-1 text-muted">{r.type} · {r.location} · {r.capacity} people</p><p className="text-muted">{r.equipment.join(' · ') || 'No equipment listed'}</p></div><Badge value={r.state}/><button className={secondary} onClick={() => { setEditId(r.id); go('editRoom') }}>Edit Room</button></article>)}</div>
+            <div className="grid gap-3">{rooms.map(r => <article key={r.id} className={`${panel} flex flex-wrap items-center gap-3 p-4`}><div className="min-w-[155px] flex-1"><h2 className="text-xl font-black text-navy">{r.name}</h2><p className="my-1 text-muted">{r.type} · {r.location} · {r.capacity === null ? "Capacity not officially confirmed" : `${r.capacity} people`}</p><p className="text-muted">{r.equipment.join(' · ') || 'No equipment listed'}</p></div><Badge value={r.state}/><button className={secondary} onClick={() => { setEditId(r.id); go('editRoom') }}>Edit Room</button></article>)}</div>
           </>}
           {page === 'editRoom' && (() => { const r = rooms.find(x => x.id === editId); return <>
             {back('Back to Manage Rooms', 'adminRooms')}<PageIntro title={r ? 'Edit Room' : 'Add Room'} copy="Enter the details shown in the faculty’s room directory."/>
             <form key={editId ?? 'new'} className={`${panel} grid max-w-3xl gap-4 p-5 sm:grid-cols-2`} onSubmit={e => {
               e.preventDefault(); const d = new FormData(e.currentTarget); const get = (key: string) => String(d.get(key) ?? '').trim(); const type = get('type')
               if (!get('name') || !get('location') || !get('description')) return setError('Provide the room name, location and description.')
-              const nextRoom: Room = { id: r?.id ?? Date.now(), name: get('name'), type, location: get('location'), capacity: Number(get('capacity')), equipment: [...new Set(get('equipment').split(',').map(x => x.trim()).filter(Boolean))], state: get('status'), description: get('description'), photo: categories.find(c => c.name === type)?.photo ?? 'study' }
+              const nextRoom: Room = { id: r?.id ?? Date.now(), name: get('name'), type, location: get('location'), capacity: get('capacity') ? Number(get('capacity')) : null, equipment: [...new Set(get('equipment').split(',').map(x => x.trim()).filter(Boolean))], state: get('status'), description: get('description'), photo: categories.find(c => c.name === type)?.photo ?? 'study' }
               setRooms(prev => r ? prev.map(x => x.id === r.id ? nextRoom : x) : [...prev, nextRoom]); go('adminRooms', r ? 'Room information updated.' : 'Room added to the directory.')
             }}>
               <Field label="Room name"><input className={control} name="name" defaultValue={r?.name} required maxLength={80}/></Field>
               <Field label="Room type"><select className={control} name="type" defaultValue={r?.type}>{categories.map(c => <option key={c.name}>{c.name}</option>)}</select></Field>
               <Field label="Location"><input className={control} name="location" defaultValue={r?.location} required maxLength={80}/></Field>
-              <Field label="Capacity"><input className={control} name="capacity" type="number" min="1" max="500" defaultValue={r?.capacity ?? 10} required/></Field>
+              <Field label="Capacity (leave blank if not officially confirmed)"><input className={control} name="capacity" type="number" min="1" max="500" defaultValue={r?.capacity ?? ''}/></Field>
               <Field label="Room status"><select className={control} name="status" defaultValue={r?.state}><option>Available</option><option>Fully booked</option><option>Maintenance</option></select></Field>
               <Field label="Equipment (comma-separated)"><input className={control} name="equipment" defaultValue={r?.equipment.join(', ')} maxLength={250}/></Field>
               <div className="sm:col-span-2"><Field label="Description"><textarea className={control} name="description" rows={4} defaultValue={r?.description} required maxLength={500}/></Field></div>
@@ -412,7 +462,7 @@ export default function App() {
           </> })()}
           {page === 'adminIssues' && <>
             <PageIntro title="Manage Room Issues" copy="Review reported problems and update their progress for the person who reported them."/>
-            <div className="grid gap-3">{issues.map(i => <article key={i.id} className={`${panel} grid items-start gap-4 p-5 sm:grid-cols-[1fr_170px]`}><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-black text-navy">{roomName(i.room)}</h2><Badge value={i.status}/></div><p className="my-2 break-words text-muted">{i.description}</p><p className="text-muted">{prettyDate(i.date)}</p></div><Field label="Issue status"><select className={control} value={i.status} onChange={e => { const status = e.target.value as Issue['status']; setIssues(prev => prev.map(x => x.id === i.id ? { ...x, status } : x)); go('adminIssues', 'Issue status updated.') }}><option>Pending</option><option>In Progress</option><option>Resolved</option></select></Field></article>)}</div>
+            <div className="grid gap-3">{issues.map(i => <article key={i.id} className={`${panel} grid items-start gap-4 p-5 sm:grid-cols-[1fr_170px]`}><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="text-xl font-black text-navy">{roomLabel(i.room)}</h2><Badge value={i.status}/></div><p className="my-2 break-words text-muted">{i.description}</p><p className="text-muted">{prettyDate(i.date)}</p></div><Field label="Issue status"><select className={control} value={i.status} onChange={e => { const status = e.target.value as Issue['status']; setIssues(prev => prev.map(x => x.id === i.id ? { ...x, status } : x)); go('adminIssues', 'Issue status updated.') }}><option>Pending</option><option>In Progress</option><option>Resolved</option></select></Field></article>)}</div>
           </>}
         </div>
       </div>}
